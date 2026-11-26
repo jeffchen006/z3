@@ -2253,10 +2253,12 @@ model_value_proc * theory_seq::mk_value(enode * n, model_generator & mg) {
             if (m_util.str.is_unit(c, c1)) {
                 if (ctx.e_internalized(c1)) 
                     sv->add_unit(ctx.get_enode(c1));
-                else if (m.is_value(c1))
-                    sv->add_string(c);
                 else {
+                    // c1 is a model value or a model term built by a value factory
+                    // (e.g. (_ as-array k!0) from a fresh sequence of arrays).
+                    // Dropping the unit would shorten the sequence (here to seq.empty).
                     TRACE(seq, tout << "not internalized " << mk_pp(c, m) << "\n";);
+                    sv->add_string(c);
                 }
             }
             else if (m_util.str.is_itos(c, c1)) {

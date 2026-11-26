@@ -754,6 +754,25 @@ static void test_query_constructor_num_fields() {
 // A zero value for these "every N" parameters used to crash with a modulo
 // by zero: smt.qi.profile_freq, smt.arith.branch_cut_ratio (old arithmetic
 // solver) and smt.arith.nl.horner_frequency.
+static void test_seq_of_arrays_distinct_model() {
+    // mk_value dropped (seq.unit v) when v was a fresh array value: every sequence became empty.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-const x (Seq (Array Int Int)))\n"
+            "(declare-const y (Seq (Array Int Int)))\n"
+            "(assert (distinct x y))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_zero_frequency_params() {
     char const* specs[] = {
         "(set-option :smt.qi.profile true)\n"
@@ -903,6 +922,7 @@ void tst_api() {
     test_query_constructor_bounds();
     test_command_proof_check_callback();
     test_apply_result_nonempty_subgoal_bounds();
+    test_seq_of_arrays_distinct_model();
     test_query_constructor_num_fields();
     test_zero_frequency_params();
     test_nary_probe();
