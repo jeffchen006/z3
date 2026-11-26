@@ -805,6 +805,34 @@ static void test_zero_frequency_params() {
     }
 }
 
+static void test_datatype_factory_finite_field() {
+    // A sort such as (w Bool) gave one value only, so the array factory ran out of values.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-datatypes ((E 0)) (((e1) (e2))))\n"
+            "(declare-datatypes ((P 0)) (((p (pe E)))))\n"
+            "(declare-datatypes ((W 0)) (((w (wb Bool)))))\n"
+            "(declare-datatypes ((D 0)) (((mk (f P) (g (Array String W))))))\n"
+            "(declare-const x0 D)\n"
+            "(declare-const x1 D)\n"
+            "(declare-const x2 D)\n"
+            "(declare-const x3 D)\n"
+            "(declare-const x4 D)\n"
+            "(assert (distinct x0 x1 x2 x3 x4))\n"
+            "(assert ((_ is mk) x3))\n"
+            "(assert ((_ is mk) x2))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_eq2bv_recursive_definitions() {
     for (char const* value : {"0", "1", "2147483647", "2147483648", "4294967295"}) {
         for (bool equality : {false, true}) {
@@ -905,6 +933,7 @@ void tst_api() {
     test_apply_result_nonempty_subgoal_bounds();
     test_query_constructor_num_fields();
     test_zero_frequency_params();
+    test_datatype_factory_finite_field();
     test_nary_probe();
 }
 

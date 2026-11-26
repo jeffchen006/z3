@@ -184,6 +184,29 @@ expr * datatype_factory::get_fresh_value(sort * s) {
                 return new_value;
             }
         }
+        // No argument sort has a fresh value left (e.g. Bool fields): vary one argument
+        // over two distinct values of its sort before giving up, so that a sort such as
+        // (C Bool) yields both (C false) and (C true).
+        for (func_decl * c : *m_util.get_datatype_constructors(s)) {
+            unsigned num = c->get_arity();
+            for (unsigned j = 0; j < num; ++j) {
+                expr_ref v1(m_manager), v2(m_manager);
+                if (!m_model.get_some_values(c->get_domain(j), v1, v2))
+                    continue;
+                for (expr * vj : { v1.get(), v2.get() }) {
+                    expr_ref_vector args(m_manager);
+                    for (unsigned i = 0; i < num; ++i) {
+                        sort * s_arg = c->get_domain(i);
+                        args.push_back(i == j ? vj : (m_util.is_datatype(s_arg) ? get_some_value(s_arg) : m_model.get_some_value(s_arg)));
+                    }
+                    expr * new_value = m_manager.mk_app(c, args);
+                    if (!set.contains(new_value)) {
+                        register_value(new_value);
+                        return new_value;
+                    }
+                }
+            }
+        }
         return set.empty() ? get_some_value(s) : nullptr;
     }
 
