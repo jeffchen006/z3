@@ -78,6 +78,72 @@ void test_apps() {
     Z3_del_context(ctx);
 }
 
+static void test_bv2int_mul_shl_out_of_range() {
+    // ubv2int(1 << s) * ubv2int(t) is ubv2int(t << s) in wider bits only for s < width of s.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(declare-fun y () Int)\n"
+            "(assert (= y 1))\n"
+            "(assert (= 0 (* 1 (bv2nat (bvshl (_ bv1 1) (_ bv1 1))))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(declare-fun s () (_ BitVec 2))\n"
+            "(declare-fun y () Int)\n"
+            "(assert (<= 1 y))\n"
+            "(assert (<= y 1))\n"
+            "(assert (= 0 (* (ubv_to_int (bvshl (_ bv1 2) s)) y)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(declare-fun s () (_ BitVec 2))\n"
+            "(declare-fun y () Int)\n"
+            "(assert (<= 1 y))\n"
+            "(assert (<= y 1))\n"
+            "(assert (= 2 (* (ubv_to_int (bvshl (_ bv1 2) s)) y)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(declare-fun s () (_ BitVec 2))\n"
+            "(declare-fun y () Int)\n"
+            "(assert (<= 1 y))\n"
+            "(assert (<= y 1))\n"
+            "(assert (= 3 (* (ubv_to_int (bvshl (_ bv1 2) s)) y)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_mk_app_polymorphic_arity() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -885,6 +951,7 @@ static void test_nary_probe() {
 
 void tst_api() {
     test_eq2bv_recursive_definitions();
+    test_bv2int_mul_shl_out_of_range();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
     test_apps();

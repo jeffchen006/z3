@@ -422,11 +422,15 @@ br_status bv2int_rewriter::mk_mul(expr* s, expr* t, expr_ref& result) {
     expr_ref s1(m()), s2(m()), t1(m()), t2(m());
     if ((is_shl1(s, s1) && is_ubv2int(t, t1)) ||
         (is_shl1(t, s1) && is_ubv2int(s, t1))) {
+        // ubv2int(1 << s1) * ubv2int(t1) = ubv2int(t1 << s1) in n+m bits, but only if s1 < n:
+        // for s1 >= n the factor (1 << s1) is 0 in n bits.
         unsigned n = m_bv.get_bv_size(s1);
         unsigned m = m_bv.get_bv_size(t1);
+        expr_ref in_range(m_bv.mk_ult(s1, m_bv.mk_numeral(rational(n), n)), this->m());
         s1 = mk_extend(m, s1, false);
         t1 = mk_extend(n, t1, false);
-        result = m_bv.mk_ubv2int(m_bv.mk_bv_shl(t1, s1));
+        expr_ref shifted(m_bv.mk_bv_shl(t1, s1), this->m());
+        result = m_bv.mk_ubv2int(this->m().mk_ite(in_range, shifted, m_bv.mk_numeral(rational(0), n + m)));
         return BR_DONE;
     }
     if (is_ubv2int(s, s1) && is_ubv2int(t, t1)) {
