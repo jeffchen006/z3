@@ -436,6 +436,84 @@ static void test_error_handler() {
     Z3_del_context(ctx);
 }
 
+static void test_elim_unconstrained_inverters() {
+    // Model converters and scope handling of elim-unconstrained / elim-uncnstr2.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic QF_BV)\n"
+            "(set-simplifier elim-unconstrained)\n"
+            "(declare-const x (_ BitVec 1))\n"
+            "(declare-const y (_ BitVec 1))\n"
+            "(assert (not (bvsle x y)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-simplifier elim-unconstrained)\n"
+            "(declare-const y (_ BitVec 4))\n"
+            "(declare-const x (_ BitVec 4))\n"
+            "(assert (bvuge x #xd))\n"
+            "(assert (bvult x (bvmul #x6 y)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_S)\n"
+            "(set-simplifier elim-unconstrained)\n"
+            "(declare-const x String)\n"
+            "(assert (not (str.contains x \"\")))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(declare-fun x () Bool)\n"
+            "(declare-fun c () Bool)\n"
+            "(assert (ite x false c))\n"
+            "(assert x)\n"
+            "(check-sat-using (then elim-uncnstr2 smt))\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(declare-fun c () Bool)\n"
+            "(declare-fun b () Bool)\n"
+            "(assert (ite (not b) false c))\n"
+            "(assert (not b))\n"
+            "(check-sat-using (then elim-uncnstr2 smt))\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_apply_result_subgoal_bounds() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -893,6 +971,7 @@ void tst_api() {
     test_bvneg();
     test_mk_distinct();
     test_optimize_translate();
+    test_elim_unconstrained_inverters();
     test_optimize_arith_params();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();

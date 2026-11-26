@@ -337,6 +337,7 @@ class bv_expr_inverter : public iexpr_inverter {
                 ++sh;
             }
             mk_fresh_uncnstr_var_for(f, r);
+            expr_ref fresh_v(r, m);
             if (sh > 0) {
                 auto _seq0 = bv.mk_extract(sz - sh - 1, 0, r);
                 auto _seq1 = bv.mk_zero(sh);
@@ -346,7 +347,7 @@ class bv_expr_inverter : public iexpr_inverter {
             if (m_mc) {
                 rational inv_r;
                 VERIFY(val.mult_inverse(sz, inv_r));
-                add_def(args[1], bv.mk_bv_mul(bv.mk_numeral(inv_r, sz), r)); 
+                add_def(args[1], bv.mk_bv_mul(bv.mk_numeral(inv_r, sz), fresh_v)); 
             }
             return true;
         }
@@ -431,11 +432,12 @@ class bv_expr_inverter : public iexpr_inverter {
             mk_fresh_uncnstr_var_for(f, r);
             if (m_mc) {
                 {
-                    auto _seq430_0 = bv.mk_zero(bv_sz);
-                    auto _seq430_1 = bv.mk_one(bv_sz);
+                    bool s1 = is_signed && bv_sz == 1;  // 1-bit signed: #b1 = -1 is the minimum
+                    auto _seq430_0 = s1 ? bv.mk_one(bv_sz) : bv.mk_zero(bv_sz);
+                    auto _seq430_1 = s1 ? bv.mk_zero(bv_sz) : bv.mk_one(bv_sz);
                     add_def(arg1, m.mk_ite(r, _seq430_0, _seq430_1));
+                    add_def(arg2, s1 ? bv.mk_one(bv_sz) : bv.mk_zero(bv_sz));
                 }
-                add_def(arg2, bv.mk_zero(bv_sz));
             }
             return true;
         }
@@ -913,7 +915,7 @@ public:
             if (uncnstr(args[0])) {
                 // x contains y -> r or y is empty
                 mk_fresh_uncnstr_var_for(f, r);
-                expr_ref emp(seq.str.mk_is_empty(args[0]), m);
+                expr_ref emp(seq.str.mk_is_empty(args[1]), m);
                 if (m_mc)
                     add_def(args[0], m.mk_ite(r, args[1], seq.str.mk_empty(args[0]->get_sort())));
                 r = m.mk_or(r, emp);
