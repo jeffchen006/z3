@@ -245,10 +245,13 @@ namespace smt {
         ctx.internalize(atom->get_args(), atom->get_num_args(), false);
 
         expr_ref bv_atom(m_rw.convert_atom(m_th_rw, atom));
-        expr_ref bv_atom_w_side_c(m), atom_eq(m);
-        bv_atom_w_side_c = m.mk_and(bv_atom, mk_side_conditions());
-        m_th_rw(bv_atom_w_side_c);
-        atom_eq = m.mk_eq(atom, bv_atom_w_side_c);
+        // The side conditions define the fresh bit-vectors of converted sub-terms
+        // (e.g. to_fp from a symbolic real). They hold regardless of the value of
+        // the atom; conjoining them with the atom would let a false atom violate them.
+        expr_ref atom_eq(m);
+        assert_cnstr(mk_side_conditions());
+        m_th_rw(bv_atom);
+        atom_eq = m.mk_eq(atom, bv_atom);
         assert_cnstr(atom_eq);
         return true;
     }
@@ -429,7 +432,8 @@ namespace smt {
         TRACE(t_fpa, tout << "assign_eh for: " << v << " (" << is_true << "):\n" << mk_ismt2_pp(e, m) << "\n";);
 
         expr_ref converted = convert(e);
-        converted = m.mk_and(converted, mk_side_conditions());
+        // side conditions hold unconditionally (see internalize_atom)
+        assert_cnstr(mk_side_conditions());
 
         expr_ref cnstr(m);
         cnstr = (is_true) ? m.mk_implies(e, converted) : m.mk_implies(converted, e);

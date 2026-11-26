@@ -422,6 +422,52 @@ static void test_qffp_enumeration_probe() {
     }
 }
 
+static void test_to_fp_side_conditions_unconditional() {
+    // The side conditions were conjoined into the atom, so a false atom could violate them.
+    // rlimit 0: earlier tests in this file leave a global resource limit.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-option :rlimit 0)\n"
+            "(set-logic ALL)\n"
+            "(declare-const x0 Float32)\n"
+            "(declare-const x1 Float32)\n"
+            "(declare-const m RoundingMode)\n"
+            "(declare-const n1 Int)\n"
+            "(declare-const e (_ BitVec 8))\n"
+            "(assert (not (fp.lt ((_ to_fp 8 24) m (to_real n1)) (fp.fma RNE (fp #b1 #b11010011 #b11001010011110000110101) x0 (_ +zero 8 24)))))\n"
+            "(assert (fp.lt (_ +zero 8 24) (fp.sub m x1 (fp #b1 e #b00000000000000000000000))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-option :rlimit 0)\n"
+            "(set-logic ALL)\n"
+            "(declare-const x0 Float32)\n"
+            "(declare-const x1 Float32)\n"
+            "(declare-const m RoundingMode)\n"
+            "(declare-const n1 Int)\n"
+            "(declare-const e (_ BitVec 8))\n"
+            "(assert (= m RTN))\n"
+            "(assert (not (fp.lt ((_ to_fp 8 24) m (to_real n1)) (fp.fma RNE (fp #b1 #b11010011 #b11001010011110000110101) x0 (_ +zero 8 24)))))\n"
+            "(assert (fp.lt (_ +zero 8 24) (fp.sub m x1 (fp #b1 e #b00000000000000000000000))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_default_fp_enumeration_modes() {
     for (unsigned mode : {0u, 1u, 2u}) {
         Z3_config cfg = Z3_mk_config();
@@ -640,6 +686,7 @@ void tst_fpa() {
     test_significand_out_of_range();
     test_to_fp_real_zero_sign();
     test_inexact_symbolic_to_fp_real();
+    test_to_fp_side_conditions_unconditional();
     test_to_fp_real_int_symbolic_rtn();
     test_mbqi_nan_arrays();
     test_wrapped_rounding_mode_uf();
