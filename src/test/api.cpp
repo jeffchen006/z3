@@ -487,6 +487,35 @@ static void test_apply_keep_sat_subgoals_command() {
     Z3_del_context(ctx);
 }
 
+static void test_intblast_lshr_unnormalized() {
+    // bvlshr divided the raw integer of (bvadd x y), which can exceed 2^n - 1.
+    {
+        Z3_global_param_set("sat.smt", "true");
+        Z3_global_param_set("smt.bv.solver", "2");
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic ALL)\n"
+            "(declare-fun x () (_ BitVec 4))\n"
+            "(declare-fun y () (_ BitVec 4))\n"
+            "(declare-fun s () (_ BitVec 4))\n"
+            "(assert (= (bvlshr (bvadd x y) s) #x0))\n"
+            "(assert (bvuge x #xe))\n"
+            "(assert (bvuge y #x2))\n"
+            "(assert (bvult s #x2))\n"
+            "(assert (bvugt s #x0))\n"
+            "(declare-fun i () Int)\n"
+            "(assert (= i 0))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+        Z3_global_param_set("sat.smt", "false");
+        Z3_global_param_set("smt.bv.solver", "0");
+    }
+}
+
 static void test_apply_keep_sat_subgoals_params() {
     Z3_context ctx = Z3_mk_context(nullptr);
     Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
@@ -895,6 +924,7 @@ void tst_api() {
     test_optimize_translate();
     test_optimize_arith_params();
     test_strict_real_maximize();
+    test_intblast_lshr_unnormalized();
     test_strict_real_maximize_disjunction();
     test_error_handler();
     test_apply_result_subgoal_bounds();

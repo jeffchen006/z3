@@ -361,7 +361,8 @@ void bv2int_translator::translate_bv(app* e) {
         if (!m_is_plugin && !a.is_numeral(arg(0)) && !a.is_numeral(arg(1)))
             r = a.mk_lshr(bv.get_bv_size(e), arg(0), arg(1));
         else {
-            expr* x = arg(0), * y = umod(e, 1);
+            // x must be the value mod 2^sz: integer division does not commute with mod 2^sz
+            expr* x = umod(e, 0), * y = umod(e, 1);
             r = a.mk_int(0);
             IF_VERBOSE(4, verbose_stream() << "lshr " << mk_bounded_pp(e, m) << " " << bv.get_bv_size(e) << "\n");
             for (unsigned i = 0; i < bv.get_bv_size(e); ++i)
