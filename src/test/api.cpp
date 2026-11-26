@@ -599,6 +599,44 @@ static Z3_string test_proof_callback(void* user_context, Z3_context c, Z3_ast pr
     return state.report.c_str();
 }
 
+static void test_array_field_distinct_model() {
+    // Two distinct datatype values with an array field got the same array.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-datatypes ((A 0)) (((w (ar (Array Bool Int))) (za))))\n"
+            "(declare-const x A)\n"
+            "(declare-const y A)\n"
+            "(assert (not ((_ is za) x)))\n"
+            "(assert (distinct x y))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-datatypes ((A 0)) (((w (ar (Array Int Int))) (za))))\n"
+            "(declare-const x A)\n"
+            "(declare-const y A)\n"
+            "(assert (not ((_ is za) x)))\n"
+            "(assert (distinct x y))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_command_proof_check_callback() {
     Z3_context ctx = Z3_mk_context_rc(nullptr);
     Z3_set_error_handler(ctx, nullptr);
@@ -899,6 +937,7 @@ void tst_api() {
     test_error_handler();
     test_apply_result_subgoal_bounds();
     test_apply_keep_sat_subgoals_command();
+    test_array_field_distinct_model();
     test_apply_keep_sat_subgoals_params();
     test_query_constructor_bounds();
     test_command_proof_check_callback();

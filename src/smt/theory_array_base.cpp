@@ -736,6 +736,12 @@ namespace smt {
             
             if (is_store(n) || is_const(n) || is_default(n))
                 return false;
+            // An unspecified default is completed later with an arbitrary value, so the
+            // array value may coincide with another value of its sort. That is only
+            // harmless if no other theory relies on distinct arrays (e.g. an array that is
+            // an argument of a datatype constructor: w(A) != w(B) needs A != B).
+            if (is_array_sort(n) && ctx.is_shared(n))
+                return false;
         }
         return true;
     }
