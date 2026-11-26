@@ -249,6 +249,46 @@ static void my_cb(Z3_context, Z3_error_code) {
     cb_called = true;
 }
 
+static void test_enum2bv_ite() {
+    // An ite of enumeration sort made enum2bv_simplifier::reduce stop half way.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic QF_FD)\n"
+            "(declare-datatype S ((a) (b)))\n"
+            "(declare-fun c () S)\n"
+            "(declare-fun p () Bool)\n"
+            "(assert (= c b))\n"
+            "(assert (not (distinct a b (ite p a b))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(declare-const x4 Bool)\n"
+            "(declare-datatype S ((s)))\n"
+            "(declare-fun c () S)\n"
+            "(declare-fun c0 () S)\n"
+            "(declare-fun x () Int)\n"
+            "(assert (= x 1))\n"
+            "(assert (distinct c0 s))\n"
+            "(assert (or (< x 2) (= s (ite x4 c c0))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_mk_distinct() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -889,6 +929,7 @@ void tst_api() {
     test_solver_model_completion();
     test_apps();
     test_mk_app_polymorphic_arity();
+    test_enum2bv_ite();
     test_mk_quantifier_const_loose_bound_variables();
     test_bvneg();
     test_mk_distinct();

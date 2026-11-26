@@ -65,13 +65,32 @@ public:
     void reduce() override {
         expr_ref result(m);
         proof_ref proof(m);
-        for (unsigned idx : indices()) {
-            auto [f, p, d] = m_fmls[idx]();
-            m_rewriter(f, result, proof);
-            if (result != f) {
-                m_fmls.update(idx, dependent_expr(m, result, mp(p, proof), d));
-                ++m_num_rewrites;
+        // Rewrite every formula before committing any update: the rewriter throws on
+        // enumeration terms it cannot encode (e.g. an ite of enumeration sort). A partial
+        // update would replace a constant by its bit-vector in some formulas only, and the
+        // model trail and the range side constraints would be lost.
+        vector<std::pair<unsigned, dependent_expr>> updates;
+        m_rewriter.push();
+        try {
+            for (unsigned idx : indices()) {
+                auto [f, p, d] = m_fmls[idx]();
+                m_rewriter(f, result, proof);
+                if (result != f)
+                    updates.push_back({ idx, dependent_expr(m, result, mp(p, proof), d) });
             }
+        }
+        catch (...) {
+            // undo the enum-to-bv mappings created in this call, so that no model-trail
+            // entry is produced later for constants of formulas that were not rewritten.
+            expr_ref_vector discard(m);
+            m_rewriter.flush_side_constraints(discard);
+            m_rewriter.pop(1);
+            throw;
+        }
+        m_rewriter.commit_scope();
+        for (auto const& [idx, de] : updates) {
+            m_fmls.update(idx, de);
+            ++m_num_rewrites;
         }
 
         expr_ref_vector bounds(m);

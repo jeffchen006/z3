@@ -153,6 +153,10 @@ struct enum2bv_rewriter::imp {
                 result = m.mk_eq(a0, a1);
                 return BR_DONE;
             }
+            else if (m.is_ite(f) && m_imp.is_fd(f->get_range())) {
+                // keep (ite c t e) of enumeration sort; reduce_arg encodes it in its parent
+                return BR_FAILED;
+            }
             else {
                 check_for_fd(num, args);
                 return BR_FAILED;
@@ -227,6 +231,12 @@ struct enum2bv_rewriter::imp {
                 m_imp.m_enum_consts.push_back(f);
                 m_imp.m_enum_bvs.push_back(f_fresh);
                 m_imp.m_enum_defs.push_back(f_def);
+            }
+            else if (m.is_ite(a)) {
+                expr_ref t1(m), e1(m);
+                if (!reduce_arg(to_app(a)->get_arg(1), t1) || !reduce_arg(to_app(a)->get_arg(2), e1))
+                    throw_non_fd(a);
+                result = m.mk_ite(to_app(a)->get_arg(0), t1, e1);
             }
             else {
                 throw_non_fd(a);
@@ -383,6 +393,7 @@ obj_map<func_decl, expr*> const& enum2bv_rewriter::enum2def() const { return m_i
 void enum2bv_rewriter::operator()(expr * e, expr_ref & result, proof_ref & result_proof) { (*m_imp)(e, result, result_proof); }
 void enum2bv_rewriter::push() { m_imp->push(); }
 void enum2bv_rewriter::pop(unsigned num_scopes) { m_imp->pop(num_scopes); }
+void enum2bv_rewriter::commit_scope() { SASSERT(!m_imp->m_enum_consts_lim.empty()); m_imp->m_enum_consts_lim.pop_back(); }
 void enum2bv_rewriter::flush_side_constraints(expr_ref_vector& side_constraints) { m_imp->flush_side_constraints(side_constraints); } 
 unsigned enum2bv_rewriter::num_translated() const { return m_imp->m_num_translated; }
 void enum2bv_rewriter::set_is_fd(i_sort_pred* sp) const { m_imp->set_is_fd(sp); }

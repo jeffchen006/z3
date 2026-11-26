@@ -39,6 +39,7 @@ public:
     void operator()(expr * e, expr_ref & result, proof_ref & result_proof);
     void push();
     void pop(unsigned num_scopes);
+    void commit_scope(); // drop the innermost scope and keep its mappings
     void flush_side_constraints(expr_ref_vector& side_constraints);
     unsigned num_translated() const;
     void set_is_fd(i_sort_pred* sp) const;
