@@ -26,6 +26,7 @@ Revision History:
 #include "model/model_params.hpp"
 #include "model/model_v2_pp.h"
 #include "smt/proto_model/proto_model.h"
+#include "model/fpa_factory.h"
 
 
 proto_model::proto_model(ast_manager & m, params_ref const & p):
@@ -245,7 +246,13 @@ void proto_model::cleanup() {
 }
 
 value_factory * proto_model::get_factory(family_id fid) {
-    return m_factories.get_plugin(fid);
+    value_factory * f = m_factories.get_plugin(fid);
+    if (!f && fid != null_family_id && fid == m.get_family_id("fpa")) {
+        // FP sorts without the FP theory: avoid the user-sort fallback
+        f = alloc(fpa_value_factory, m, fid);
+        register_factory(f);
+    }
+    return f;
 }
 
 void proto_model::freeze_universe(sort * s) {

@@ -323,6 +323,45 @@ static void test_to_fp_real_without_rounding_mode() {
     Z3_del_context(ctx);
 }
 
+static void test_fpa_factory_fresh_values() {
+    // get_fresh_value returned the same value every time; RoundingMode had no sort size.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-datatypes ((D 0)) (((mk (r RoundingMode)))))\n"
+            "(declare-const a D)\n"
+            "(declare-const b D)\n"
+            "(assert (distinct a b))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic ALL)\n"
+            "(declare-datatypes ((D 0)) (((mk (r RoundingMode)))))\n"
+            "(declare-const a D)\n"
+            "(declare-const b D)\n"
+            "(declare-const c D)\n"
+            "(declare-const d D)\n"
+            "(declare-const e D)\n"
+            "(declare-const f D)\n"
+            "(assert (distinct a b c d e f))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_incremental_symbolic_to_fp_real() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -636,6 +675,7 @@ void tst_fpa() {
     test_incremental_symbolic_to_fp_real();
     test_raw_nan_congruence();
     test_rem_subnormal_divisor();
+    test_fpa_factory_fresh_values();
     test_is_inf_large_significand();
     test_significand_out_of_range();
     test_to_fp_real_zero_sign();
