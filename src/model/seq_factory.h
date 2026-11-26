@@ -25,6 +25,7 @@ class seq_factory : public value_factory {
     std::string  m_unique_delim;
     obj_map<sort, expr*> m_unique_sequences;
     expr_ref_vector m_trail;
+    obj_hashtable<expr> m_seq_values; // non-string sequence values handed out or registered
 public:
     
     seq_factory(ast_manager & m, family_id fid, model_core& md):
@@ -110,22 +111,33 @@ public:
             return u.mk_char('a');
         }
         if (u.is_seq(s, ch)) {
-            expr* v = m_model.get_fresh_value(ch);
-            if (v) {
-                return u.str.mk_unit(v);
-            }
-            else {
-                v = u.str.mk_unit(m_model.get_some_value(ch));
-                expr* uniq = nullptr;
-                if (m_unique_sequences.find(s, uniq)) {
-                    uniq = u.str.mk_concat(v, uniq);
+            // Never return a sequence that was handed out or registered before:
+            // the unit values of fresh elements and the fallback chain can overlap
+            // (e.g. unit(some value) when the element sort is finite).
+            while (true) {
+                expr_ref r(m_manager);
+                expr* v = m_model.get_fresh_value(ch);
+                if (v) {
+                    r = u.str.mk_unit(v);
                 }
                 else {
-                    uniq = v;
-                }                
-                m_trail.push_back(uniq);
-                m_unique_sequences.insert(s, uniq);
-                return uniq;
+                    v = u.str.mk_unit(m_model.get_some_value(ch));
+                    expr* uniq = nullptr;
+                    if (m_unique_sequences.find(s, uniq)) {
+                        uniq = u.str.mk_concat(v, uniq);
+                    }
+                    else {
+                        uniq = v;
+                    }                
+                    m_trail.push_back(uniq);
+                    m_unique_sequences.insert(s, uniq);
+                    r = uniq;
+                }
+                if (m_seq_values.contains(r))
+                    continue;
+                m_trail.push_back(r);
+                m_seq_values.insert(r);
+                return r;
             }
         }        
         UNREACHABLE();
@@ -133,6 +145,11 @@ public:
     }
     void register_value(expr* n) override {
         zstring s;
+        sort* ch = nullptr;
+        if (u.is_seq(n->get_sort(), ch) && !u.is_string(n->get_sort()) && !m_seq_values.contains(n)) {
+            m_trail.push_back(n);
+            m_seq_values.insert(n);
+        }
         if (u.str.is_string(n, s)) {
             symbol sym(s.encode());
             m_strings.insert(sym);

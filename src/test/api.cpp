@@ -691,6 +691,27 @@ static void test_command_proof_check_callback() {
 // process-global allocated memory, so the work reaching the factorizer depends
 // on machine load and on whatever ran earlier in the same process.
 
+static void test_seq_factory_finite_element_sort() {
+    // The fallback chain of get_fresh_value started with a value it had returned before.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-datatypes ((E 0)) (((e1) (e2))))\n"
+            "(declare-const x (Seq E))\n"
+            "(declare-const y (Seq E))\n"
+            "(declare-const z (Seq E))\n"
+            "(assert (distinct x y z))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_apply_result_nonempty_subgoal_bounds() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -901,6 +922,7 @@ void tst_api() {
     test_apply_keep_sat_subgoals_command();
     test_apply_keep_sat_subgoals_params();
     test_query_constructor_bounds();
+    test_seq_factory_finite_element_sort();
     test_command_proof_check_callback();
     test_apply_result_nonempty_subgoal_bounds();
     test_query_constructor_num_fields();
