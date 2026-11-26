@@ -152,6 +152,55 @@ static void test_mk_app_polymorphic_arity() {
     Z3_del_context(ctx);
 }
 
+static void test_bound_manager_mod_numeral() {
+    // (= (mod 1 2) 0) must not give a bound for the numeral 1.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(assert (= (mod 1 2) 0))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_FD)\n"
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (<= 0 x 7))\n"
+            "(assert (= y 0))\n"
+            "(assert (= (mod x 2) (+ y 2)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic QF_FD)\n"
+            "(declare-const x Int)\n"
+            "(declare-const z Int)\n"
+            "(assert (<= 0 z 10))\n"
+            "(assert (= x (mod z 4)))\n"
+            "(assert (>= x 3))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_mk_quantifier_const_loose_bound_variables() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -887,6 +936,7 @@ void tst_api() {
     test_eq2bv_recursive_definitions();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
+    test_bound_manager_mod_numeral();
     test_apps();
     test_mk_app_polymorphic_arity();
     test_mk_quantifier_const_loose_bound_variables();

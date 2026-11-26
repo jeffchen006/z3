@@ -214,7 +214,8 @@ bool bound_manager::is_equality_bound(expr * f, expr_dependency * d) {
     }
 
     // x = y mod n => 0 <= x < n
-    if (m_util.is_mod(y, z, u) && is_numeral(u, n, is_int) && n > 0) {
+    // Only for a constant x: consumers (e.g. bounded_int2bv) replace every bounded term.
+    if (is_uninterp_const(x) && m_util.is_mod(y, z, u) && is_numeral(u, n, is_int) && n > 0) {
         insert_lower(x, false, rational::zero(), d);
         insert_upper(x, false, n - 1, d);
         return true;

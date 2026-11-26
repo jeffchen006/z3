@@ -176,7 +176,8 @@ class bounded_int2bv_simplifier : public dependent_expr_simplifier {
         for (expr* e : bounds) {
             rational lo, hi;
             bool strict_lo = false, strict_hi = false;
-            SASSERT(is_uninterp_const(e));
+            if (!is_uninterp_const(e))
+                continue;
             func_decl* f = to_app(e)->get_decl();
             if (!bounds.has_lower(e, lo, strict_lo) ||
                 !bounds.has_upper(e, hi, strict_hi) ||
