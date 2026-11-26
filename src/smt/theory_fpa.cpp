@@ -477,6 +477,15 @@ namespace smt {
                     assert_cnstr(m.mk_eq(n, bv_val_e));
                 }
                 else {
+                    // A (rm b) term (bv2rm) is an RM-sorted term of its own; it is
+                    // created by the converter for RM constants, e.g. i -> (rm (bvwrap i)).
+                    // Tie it to the RM value that b encodes, so that it is in the same
+                    // class as the term it represents (otherwise disequalities on it say
+                    // nothing about i, and i can get the value of a literal it must differ from).
+                    if (m_fpa_util.is_bv2rm(n)) {
+                        expr_ref eq(m.mk_eq(n, m_converter.unwrap(to_app(n)->get_arg(0), n->get_sort())), m);
+                        assert_cnstr(eq);
+                    }
                     expr_ref wu(m);
                     wu = m.mk_eq(m_converter.unwrap(wrapped, n->get_sort()), n);
                     TRACE(t_fpa, tout << "w/u eq: " << std::endl << mk_ismt2_pp(wu, m) << std::endl;);

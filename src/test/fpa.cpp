@@ -546,6 +546,26 @@ static void test_default_fp_with_finite_enumeration() {
 )", "unsat\n");
 }
 
+static void test_rounding_mode_array_index() {
+    // The (rm b) term of a RoundingMode constant was not in the class of the constant.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-const i RoundingMode)\n"
+            "(declare-const a (Array RoundingMode Float16))\n"
+            "(assert (= (select a i) (_ NaN 5 11)))\n"
+            "(assert (fp.isNegative (select (store ((as const (Array RoundingMode Float16)) (_ -zero 5 11)) i (_ +zero 5 11)) RTP)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_fma_small_significand() {
     char const* input =
         "(set-logic QF_FP)\n"
@@ -644,6 +664,7 @@ void tst_fpa() {
     test_mbqi_nan_arrays();
     test_wrapped_rounding_mode_uf();
     test_nan_datatype_congruence();
+    test_rounding_mode_array_index();
     test_to_fp_real_without_rounding_mode();
     test_null_fp_arguments();
 }
