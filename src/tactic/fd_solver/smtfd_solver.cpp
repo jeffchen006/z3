@@ -237,6 +237,9 @@ namespace smtfd {
             return m_atoms; 
         }
 
+        // true if e already has an abstraction (its value in the current model is meaningful)
+        bool is_abstracted(expr* e) { return try_abs(e) != nullptr; }
+
         expr_ref_vector const& atom_defs() { 
             return m_atom_defs; 
         }
@@ -966,10 +969,13 @@ namespace smtfd {
             }
             app_ref sel(m_autil.mk_select(m_args), m);
             expr* stored_value = t->get_arg(t->get_num_args()-1);
+            // A new select term has no value in the current model: its evaluation is an
+            // arbitrary completion and must not be used to skip the axiom.
+            bool is_new = !m_context.get_abs().is_abstracted(sel);
             expr_ref val1 = eval_abs(sel);
             expr_ref val2 = eval_abs(stored_value);
             // A[i] = v
-            if (val1 != val2) {
+            if (is_new || val1 != val2) {
                 TRACE(smtfd, tout << "select/store: " << mk_bounded_pp(t, m, 2) << "\n";);
                 m_context.add(m.mk_eq(sel, stored_value), __FUNCTION__);
                 m_pinned.push_back(sel);
@@ -1017,8 +1023,9 @@ namespace smtfd {
             }
             
             app_ref sel(m_autil.mk_select(m_args), m);
+            bool is_new = !m_context.get_abs().is_abstracted(sel);
             val2 = eval_abs(sel);
-            if (val1 != val2 && !m.is_true(eqV)) {
+            if ((is_new || val1 != val2) && !m.is_true(eqV)) {
                 TRACE(smtfd, tout << "select/store: " << mk_bounded_pp(t, m, 2) << "\n";);
                 {
                     expr_ref lhs(m.mk_eq(sel, t), m);

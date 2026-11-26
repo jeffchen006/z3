@@ -523,6 +523,37 @@ static void test_apply_keep_sat_subgoals_params() {
     Z3_del_context(ctx);
 }
 
+static void test_smtfd_select_store_new_select() {
+    // The array plugin compared the value of a select term that was not in the model.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic SMTFD)\n"
+            "(declare-fun a () (Array (_ BitVec 4) (_ BitVec 4)))\n"
+            "(assert (not (= (select a #x0) #x0)))\n"
+            "(assert (= a (store a #x0 #x0)))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(declare-fun a () (Array (_ BitVec 4) (_ BitVec 4)))\n"
+            "(assert (not (= (select a #x0) #x0)))\n"
+            "(assert (= a (store a #x0 #x0)))\n"
+            "(check-sat-using smtfd)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_query_constructor_bounds() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -897,6 +928,7 @@ void tst_api() {
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
     test_error_handler();
+    test_smtfd_select_store_new_select();
     test_apply_result_subgoal_bounds();
     test_apply_keep_sat_subgoals_command();
     test_apply_keep_sat_subgoals_params();
